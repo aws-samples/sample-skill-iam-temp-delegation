@@ -277,3 +277,68 @@ Failing unit cases:
     - unconditioned-role-creation-with-boundary
     - boundary-missing-resource-account
 
+================================================================
+Run: 2026-10-27 23:56:54
+Gate tests (blocking): 33/33 passed
+Unit tests: 24/29 passed (83%)
+Functional tests: 3/4 passed (75%)
+Threshold: 90% (tracked, non-blocking)
+Gate: PASS
+Failing unit cases:
+    - requesttag-on-referenced-resources
+    - invalid-boundary-reference
+    - sts-assume-role-in-boundary-with-boundary
+    - unscoped-dataplane-read-with-boundary
+    - variable-in-arn-namespace
+Failing functional cases:
+    - partner-9-good
+
+================================================================
+Run: 2026-11-19 12:48:20
+Gate tests (blocking): 33/33 passed
+Unit tests: 24/29 passed (83%)
+Functional tests: 2/4 passed (50%)
+Threshold: 90% (tracked, non-blocking)
+Gate: PASS
+Failing unit cases:
+    - arnequals-with-wildcard-good
+    - boundary-self-escalation
+    - requesttag-on-referenced-resources
+    - multiple-boundary-references
+    - sts-assume-role-in-boundary-with-boundary
+Failing functional cases:
+    - partner-12-bad
+    - partner-9-good
+
+================================================================
+Run: 2026-11-19 15:36:43
+Gate tests (blocking): 33/33 passed
+Unit tests: 23/29 passed (79%)
+Functional tests: 3/4 passed (75%)
+Threshold: 90% (tracked, non-blocking)
+Gate: PASS
+Failing unit cases:
+    - boundary-self-escalation-with-boundary
+    - create-without-tags
+    - invalid-boundary-reference
+    - multiple-boundary-references
+    - sts-assume-role-in-boundary-with-boundary
+    - unscoped-dataplane-read-with-boundary
+Failing functional cases:
+    - partner-9-good
+
+================================================================
+Run: 2026-12-16 12:56:33
+Gate tests (blocking): 33/33 passed
+Unit tests: 26/29 passed (90%)
+Functional tests: 2/4 passed (50%)
+Threshold: 90% (tracked, non-blocking)
+Gate: PASS
+Failing unit cases:
+    - sts-assume-role-in-boundary-with-boundary
+    - unscoped-dataplane-read-with-boundary
+    - variable-in-arn-namespace
+Failing functional cases:
+    - partner-10-good
+    - partner-9-good
+

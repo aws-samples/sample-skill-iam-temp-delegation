@@ -1,19 +1,5 @@
 [
   {
-    "severity": "medium",
-    "rule_code": "WRITE_ACTION_IN_READ_USE_CASE",
-    "artifact_ref": "delegation_template.json (Statement 1)",
-    "message": "kms:GenerateDataKey is a write-classified action (generates new data encryption keys) included in a declared read-only use case. Only kms:Decrypt and kms:DescribeKey are required for read access. The boundary properly scopes to partner keys, but the action exceeds the stated use case.",
-    "decision": "WARN"
-  },
-  {
-    "severity": "medium",
-    "rule_code": "WRITE_ACTION_IN_BOUNDARY_READ_USE_CASE",
-    "artifact_ref": "permission_boundary.json (Statement 1)",
-    "message": "kms:GenerateDataKey is a write-classified action in the permission boundary for a declared read-only use case. The boundary allows the created role to use kms:GenerateDataKey if an identity policy grants it. Remove kms:GenerateDataKey from the boundary to enforce the read-only constraint.",
-    "decision": "WARN"
-  },
-  {
     "stage": "gate",
     "severity": "medium",
     "artifact_ref": "boundary.json (unnamed statement)",

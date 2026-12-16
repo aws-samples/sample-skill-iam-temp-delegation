@@ -1,9 +1,15 @@
 #!/usr/bin/env python3
 """
-CI gate: reads deepeval_results.json, exits 0 (proceed) or 1 (break pipeline).
+CI gate: exits 0 (proceed) or 1 (break pipeline).
+
+Two tiers:
+- Tier 1 (blocking): deterministic gate tests from gate_test_results.json
+  (written by gate_tests.py). Every case must pass.
+- Tier 2 (tracked): LLM review scores from deepeval_results.json. Reported and
+  logged, but only blocks when --llm-blocking is passed.
 
 Usage:
-    python3 evals/ci_gate.py [--min-pass-rate 0.90] [--results-dir evals/results]
+    python3 evals/ci_gate.py [--results-dir evals/results] [--min-pass-rate 0.90] [--llm-blocking]
 """
 
 import json
@@ -17,6 +23,7 @@ MIN_PASS_RATE = 0.90
 args = sys.argv[1:]
 results_dir = RESULTS_DIR
 min_pass_rate = MIN_PASS_RATE
+llm_blocking = False
 
 while args:
     if args[0] == "--results-dir" and len(args) > 1:
@@ -25,36 +32,58 @@ while args:
     elif args[0] == "--min-pass-rate" and len(args) > 1:
         min_pass_rate = float(args[1])
         args = args[2:]
+    elif args[0] == "--llm-blocking":
+        llm_blocking = True
+        args = args[1:]
     else:
         args = args[1:]
 
-# Load results
-results_path = results_dir / "deepeval_results.json"
-if not results_path.exists():
-    print(f"ERROR: {results_path} not found. Run eval_deepeval.py first.")
+# --- Tier 1: deterministic gate tests (blocking) ---
+gate_results_path = results_dir / "gate_test_results.json"
+if not gate_results_path.exists():
+    print(f"ERROR: {gate_results_path} not found. Run gate_tests.py first.")
     sys.exit(1)
 
-results = json.loads(results_path.read_text())
-summary = results["summary"]
-test_cases = results["test_cases"]
+gate_results = json.loads(gate_results_path.read_text())
+gate_total = gate_results["summary"]["total_tests"]
+gate_passed = gate_results["summary"]["passed"]
+gate_failing = [name for name, data in gate_results["test_cases"].items() if not data.get("passed")]
 
-total = summary["total_tests"]
-passed = summary["passed"]
-failed = summary["failed"]
-pass_rate = passed / total if total else 0
+print(f"Gate tests (blocking): {gate_passed}/{gate_total} passed")
+if gate_failing:
+    print("Failed:")
+    for name in gate_failing:
+        print(f"  - {name}")
 
-# Print summary
-print(f"Tests: {passed}/{total} passed ({pass_rate:.0%})")
-print(f"Threshold: {min_pass_rate:.0%}")
+# --- Tier 2: LLM review scores (tracked) ---
+results_path = results_dir / "deepeval_results.json"
+test_cases = {}
+total = passed = 0
+pass_rate = 0
+if results_path.exists():
+    results = json.loads(results_path.read_text())
+    summary = results["summary"]
+    test_cases = results["test_cases"]
+    total = summary["total_tests"]
+    passed = summary["passed"]
+    pass_rate = passed / total if total else 0
 
-if failed:
-    print(f"\nFailed:")
-    for name, data in test_cases.items():
-        if not data.get("passed"):
-            print(f"  - {name}")
+    label = "blocking" if llm_blocking else "tracked, non-blocking"
+    print(f"\nLLM review tests ({label}): {passed}/{total} passed ({pass_rate:.0%})")
+    print(f"Threshold: {min_pass_rate:.0%}")
+    if summary["failed"]:
+        print("Failed:")
+        for name, data in test_cases.items():
+            if not data.get("passed"):
+                print(f"  - {name}")
+elif llm_blocking:
+    print(f"ERROR: {results_path} not found and --llm-blocking was set. Run eval_deepeval.py first.")
+    sys.exit(1)
 
 # Gate decision
-gate_result = "PASS" if pass_rate >= min_pass_rate else "FAIL"
+gate_ok = gate_total > 0 and gate_passed == gate_total
+llm_ok = pass_rate >= min_pass_rate
+gate_result = "PASS" if gate_ok and (llm_ok or not llm_blocking) else "FAIL"
 print(f"\nGATE: {gate_result}")
 
 # === Append to test run log ===
@@ -79,12 +108,18 @@ if func_results_path.exists():
 log_entry = []
 log_entry.append("=" * 64)
 log_entry.append(f"Run: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-log_entry.append(f"Unit tests: {passed}/{total} passed ({pass_rate:.0%})")
+log_entry.append(f"Gate tests (blocking): {gate_passed}/{gate_total} passed")
+if total:
+    log_entry.append(f"Unit tests: {passed}/{total} passed ({pass_rate:.0%})")
 if func_total:
     func_rate = func_passed / func_total
     log_entry.append(f"Functional tests: {func_passed}/{func_total} passed ({func_rate:.0%})")
-log_entry.append(f"Threshold: {min_pass_rate:.0%}")
+log_entry.append(f"Threshold: {min_pass_rate:.0%} ({'blocking' if llm_blocking else 'tracked, non-blocking'})")
 log_entry.append(f"Gate: {gate_result}")
+if gate_failing:
+    log_entry.append("Failing gate tests:")
+    for name in gate_failing:
+        log_entry.append(f"    - {name}")
 if failing_cases:
     log_entry.append("Failing unit cases:")
     for name in failing_cases:

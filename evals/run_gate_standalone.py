@@ -39,17 +39,26 @@ def load_test_case(tc_dir: Path) -> tuple[Bundle, dict]:
     return bundle, meta
 
 
-def run_gate_on_test_case(tc_dir: Path) -> list[dict]:
+def run_gate_on_test_case(tc_dir: Path, strict: bool = False) -> list[dict]:
+    """Run the gate on a test case.
+
+    With ``strict=True`` any gate error (including Access Analyzer failures) is
+    raised instead of falling back to a gate run without ValidatePolicy or to
+    an empty result. Use strict mode wherever the result is a pass/fail signal.
+    """
     bundle, meta = load_test_case(tc_dir)
 
-    try:
+    if strict:
         result = gate(bundle, run_validate_policy=True)
-    except Exception:
+    else:
         try:
-            result = gate(bundle, run_validate_policy=False)
-        except Exception as e:
-            print(f"Gate error: {e}", file=sys.stderr)
-            return []
+            result = gate(bundle, run_validate_policy=True)
+        except Exception:
+            try:
+                result = gate(bundle, run_validate_policy=False)
+            except Exception as e:
+                print(f"Gate error: {e}", file=sys.stderr)
+                return []
 
     findings = []
     for f in result.findings:

@@ -25,28 +25,39 @@ run_test_case() {
 
   mkdir -p "$OUT_DIR"
 
+  # Absolute paths, since the skill runs from inside $OUT_DIR
+  local TC_ABS="$(cd "$TC_DIR" && pwd)/"
+
   # Determine boundary
   local BOUNDARY="none"
   if [ -f "$TC_DIR/boundary.json" ]; then
-    BOUNDARY="$TC_DIR/boundary.json"
+    BOUNDARY="${TC_ABS}boundary.json"
+  fi
+
+  # Reuse the workspace .venv instead of creating one per case (if it exists;
+  # otherwise the skill creates one in $OUT_DIR)
+  if [ -d "$SCRIPT_DIR/../.venv" ]; then
+    ln -sfn "$SCRIPT_DIR/../.venv" "$OUT_DIR/.venv"
   fi
 
   local TC_START=$(date +%s)
 
-  # Invoke the full skill via claude -p
-  claude -p \
+  # Invoke the full skill via claude -p from the case's results folder, so its
+  # registry/ is per-case rather than shared across test cases
+  (cd "$OUT_DIR" && claude -p \
     --dangerously-skip-permissions \
     --model sonnet \
     "/iam-temp-delegation-review
 
 Review this IAM delegation template bundle:
-- Template: ${TC_DIR}permissions.json
+- Template: ${TC_ABS}permissions.json
 - Boundary: $BOUNDARY
-- Metadata: ${TC_DIR}bundle_metadata.json
+- Metadata: ${TC_ABS}bundle_metadata.json
 - Partner: unit-test
 - Use case: $tc
 
-Run the full pipeline (Steps 0-8). After completing analysis, output the final Stage 3-4 findings as a JSON array." \
+Treat the current working directory as the workspace root.
+Run the full pipeline (Steps 0-8). After completing analysis, output the final Stage 3-4 findings as a JSON array.") \
     > "$OUT_DIR/raw_output.txt" 2>&1 || true
 
   # Extract findings JSON from output (LLM review + gate findings)
@@ -81,7 +92,7 @@ if not findings:
 
 # Fallback: check registry for review findings
 if not findings:
-    review_files = glob.glob('registry/findings/unit-test__${tc}__*__review.json')
+    review_files = glob.glob('$OUT_DIR/registry/findings/unit-test__${tc}__*__review.json')
     if review_files:
         with open(sorted(review_files)[-1]) as f:
             findings = json.load(f)
@@ -163,26 +174,34 @@ run_functional_test_case() {
 
   mkdir -p "$OUT_DIR"
 
+  local TC_ABS="$(cd "$TC_DIR" && pwd)/"
+
   local BOUNDARY="none"
   if [ -f "$TC_DIR/boundary.json" ]; then
-    BOUNDARY="$TC_DIR/boundary.json"
+    BOUNDARY="${TC_ABS}boundary.json"
+  fi
+
+  if [ -d "$SCRIPT_DIR/../.venv" ]; then
+    ln -sfn "$SCRIPT_DIR/../.venv" "$OUT_DIR/.venv"
   fi
 
   local TC_START=$(date +%s)
 
-  claude -p \
+  # Run from the case's results folder so registry/ is per-case (see run_test_case)
+  (cd "$OUT_DIR" && claude -p \
     --dangerously-skip-permissions \
     --model sonnet \
     "/iam-temp-delegation-review
 
 Review this IAM delegation template bundle:
-- Template: ${TC_DIR}permissions.json
+- Template: ${TC_ABS}permissions.json
 - Boundary: $BOUNDARY
-- Metadata: ${TC_DIR}bundle_metadata.json
+- Metadata: ${TC_ABS}bundle_metadata.json
 - Partner: functional-test
 - Use case: $tc
 
-Run the full pipeline (Steps 0-8). After completing analysis, output the final Stage 3-4 findings as a JSON array." \
+Treat the current working directory as the workspace root.
+Run the full pipeline (Steps 0-8). After completing analysis, output the final Stage 3-4 findings as a JSON array.") \
     > "$OUT_DIR/raw_output.txt" 2>&1 || true
 
   # Extract findings JSON from output (LLM review + gate findings)
@@ -217,7 +236,7 @@ if not findings:
 
 # Fallback: check registry for review findings
 if not findings:
-    review_files = glob.glob('registry/findings/functional-test__${tc}__*__review.json')
+    review_files = glob.glob('$OUT_DIR/registry/findings/functional-test__${tc}__*__review.json')
     if review_files:
         with open(sorted(review_files)[-1]) as f:
             findings = json.load(f)
@@ -312,6 +331,14 @@ echo ""
 python3 "$SCRIPT_DIR/eval_deepeval.py" --results-dir "$FUNC_RESULTS_DIR"
 # Rename functional results for ci_gate to pick up
 mv "$FUNC_RESULTS_DIR/deepeval_results.json" "$RESULTS_DIR/functional_deepeval_results.json" 2>/dev/null || true
+
+echo ""
+echo "=========================================="
+echo "Running deterministic gate tests..."
+echo ""
+
+# Failures are reported by ci_gate.py, which makes the pass/fail decision
+python3 "$SCRIPT_DIR/gate_tests.py" --results-dir "$RESULTS_DIR" || true
 
 echo ""
 echo "=========================================="

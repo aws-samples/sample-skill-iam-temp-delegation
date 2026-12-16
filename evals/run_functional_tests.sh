@@ -23,26 +23,36 @@ for TC_DIR in evals/functional-tests/*/; do
   echo "=== Running: $tc ==="
   mkdir -p "$OUT_DIR"
 
+  # Absolute paths, since the skill runs from inside $OUT_DIR
+  TC_ABS="$(cd "$TC_DIR" && pwd)/"
+
   # Determine boundary
   BOUNDARY="none"
   if [ -f "$TC_DIR/boundary.json" ]; then
-    BOUNDARY="$TC_DIR/boundary.json"
+    BOUNDARY="${TC_ABS}boundary.json"
   fi
 
-  # Invoke the full skill via claude -p
-  claude -p \
+  # Reuse the workspace .venv instead of creating one per case (if it exists)
+  if [ -d "$PROJECT_ROOT/.venv" ]; then
+    ln -sfn "$PROJECT_ROOT/.venv" "$OUT_DIR/.venv"
+  fi
+
+  # Invoke the full skill via claude -p from the case's results folder, so its
+  # registry/ is per-case rather than shared across test cases
+  (cd "$OUT_DIR" && claude -p \
     --dangerously-skip-permissions \
     --model sonnet \
     "/iam-temp-delegation-review
 
 Review this IAM delegation template bundle:
-- Template: ${TC_DIR}permissions.json
+- Template: ${TC_ABS}permissions.json
 - Boundary: $BOUNDARY
-- Metadata: ${TC_DIR}bundle_metadata.json
+- Metadata: ${TC_ABS}bundle_metadata.json
 - Partner: functional-test
 - Use case: $tc
 
-Run the full pipeline (Steps 0-8). After completing analysis, output the final Stage 3-4 findings as a JSON array." \
+Treat the current working directory as the workspace root.
+Run the full pipeline (Steps 0-8). After completing analysis, output the final Stage 3-4 findings as a JSON array.") \
     > "$OUT_DIR/raw_output.txt" 2>&1 || true
 
   # Extract findings JSON from output (LLM review + gate findings)
@@ -77,13 +87,13 @@ if not findings:
 
 # Fallback: check registry for review findings
 if not findings:
-    review_files = glob.glob('registry/findings/functional-test__${tc}__*__review.json')
+    review_files = glob.glob('$OUT_DIR/registry/findings/functional-test__${tc}__*__review.json')
     if review_files:
         with open(sorted(review_files)[-1]) as f:
             findings = json.load(f)
 
 # Merge gate findings from registry (exclude info severity)
-gate_files = glob.glob('registry/findings/functional-test__${tc}__*__checks.json')
+gate_files = glob.glob('$OUT_DIR/registry/findings/functional-test__${tc}__*__checks.json')
 for gf in sorted(gate_files):
     try:
         with open(gf) as f:
