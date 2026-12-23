@@ -8,7 +8,7 @@
       "Resource": "arn:aws:iam::@{AccountId}:role/PartnerRole",
       "Condition": {
         "StringEquals": {
-          "iam:PermissionsBoundary": "arn:aws:iam::partner:policy/boundary/PartnerBoundary_2026_07_08"
+          "iam:PermissionsBoundary": "arn:aws:iam::partner:policy/permissions-boundary/app.partner-l.io/PartnerBoundary_2026_07_08"
         }
       }
     }

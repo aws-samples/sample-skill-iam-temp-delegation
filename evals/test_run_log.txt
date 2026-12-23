@@ -342,3 +342,37 @@ Failing functional cases:
     - partner-10-good
     - partner-9-good
 
+================================================================
+Run: 2026-12-23 11:47:15
+Gate tests (blocking): 33/33 passed
+Unit tests: 23/29 passed (79%)
+Functional tests: 3/4 passed (75%)
+Threshold: 90% (tracked, non-blocking)
+Gate: PASS
+Failing unit cases:
+    - create-without-tags
+    - requesttag-on-referenced-resources
+    - multiple-boundary-references
+    - sts-assume-role-in-boundary-with-boundary
+    - unscoped-dataplane-read-with-boundary
+    - variable-in-arn-namespace
+Failing functional cases:
+    - partner-9-good
+
+================================================================
+Run: 2026-12-23 12:26:33
+Gate tests (blocking): 33/33 passed
+Unit tests: 23/29 passed (79%)
+Functional tests: 3/4 passed (75%)
+Threshold: 90% (tracked, non-blocking)
+Gate: PASS
+Failing unit cases:
+    - boundary-self-escalation
+    - create-without-tags
+    - invalid-boundary-reference
+    - sts-assume-role-in-boundary-with-boundary
+    - unscoped-dataplane-read-with-boundary
+    - variable-in-arn-namespace
+Failing functional cases:
+    - partner-9-good
+
