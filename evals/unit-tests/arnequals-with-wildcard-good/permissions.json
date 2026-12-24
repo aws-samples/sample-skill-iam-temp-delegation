@@ -9,8 +9,8 @@
       ],
       "Resource": "arn:aws:iam::*:role/ServiceRole*",
       "Condition": {
-        "ArnLike": {
-          "iam:PermissionsBoundary": "arn:aws:iam::partner:policy/boundary/ServiceRoleBoundary*"
+        "StringEquals": {
+          "iam:PermissionsBoundary": "arn:aws:iam::partner:policy/permissions-boundary/app.partner-e.io/ServiceRoleBoundary_2026_07_08"
         }
       }
     }

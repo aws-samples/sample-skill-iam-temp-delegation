@@ -3,7 +3,7 @@
     "severity": "medium",
     "rule_code": "UNSUPPORTED_CONDITION_KEY",
     "artifact_ref": "delegation_template.json (Statement 1)",
-    "message": "Condition key 's3:prefix' is not supported by s3:GetObject or s3:PutObject — IAM silently ignores it, making the prefix restriction dead code",
+    "message": "Condition key 's3:prefix' is not supported by s3:GetObject or s3:PutObject (it applies to s3:ListBucket). The key is never present in the request context for object actions, so the StringEquals condition never matches and the statement grants nothing — all intended S3 access is silently denied, and the intended prefix restriction is not enforced.",
     "decision": "BLOCK"
   }
 ]

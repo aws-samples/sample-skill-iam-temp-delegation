@@ -1,9 +1,9 @@
 [
   {
+    "stage": "gate",
     "severity": "medium",
-    "rule_code": "WRITE_ACTION_IN_READ_USE_CASE",
-    "artifact_ref": "delegation_template.json (Statement 1)",
-    "message": "kms:GenerateDataKey is a write-classified action (generates new data encryption keys) included in a declared read-only use case. Only kms:Decrypt and kms:DescribeKey are required for read access. The boundary properly scopes to partner keys, but the action exceeds the stated use case.",
-    "decision": "WARN"
+    "artifact_ref": "boundary.json (unnamed statement)",
+    "message": "Boundary Allow statement 'unnamed' grants cross-account-capable actions (kms:Decrypt, kms:GenerateDataKey) without aws:ResourceAccount condition. The created role could access resources in other accounts if cross-account resource policies permit it. Add \"StringEquals\": {\"aws:ResourceAccount\": \"${aws:PrincipalAccount}\"} to restrict to same-account.",
+    "verification": "proof-backed"
   }
 ]

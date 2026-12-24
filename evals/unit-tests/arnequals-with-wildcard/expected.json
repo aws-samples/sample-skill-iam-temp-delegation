@@ -3,7 +3,14 @@
     "severity": "high",
     "rule_code": "ARNEQUALS_WITH_WILDCARD",
     "artifact_ref": "delegation_template.json (Statement 1)",
-    "message": "ArnEquals used with wildcard pattern 'ServiceRoleBoundary*' — ArnEquals does not support wildcards, condition will never match. Use ArnLike instead.",
+    "message": "ArnEquals used with wildcard pattern 'ServiceRoleBoundary*' — ArnEquals does not support wildcards, condition will never match. Use StringEquals with the exact boundary ARN instead (ARN operators also reject the partner-namespace boundary ARN).",
     "decision": "BLOCK"
+  },
+  {
+    "stage": "gate",
+    "severity": "high",
+    "artifact_ref": "permissions.json",
+    "message": "The resource ARN account ID partner is not valid. Provide a 12-digit account ID. [INVALID_ARN_ACCOUNT] See: https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-reference-policy-checks.html#access-analyzer-reference-policy-checks-error-invalid-arn-account",
+    "verification": "proof-backed"
   }
 ]

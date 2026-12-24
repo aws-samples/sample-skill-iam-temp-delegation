@@ -8,7 +8,15 @@
         "securityhub:GetFindings",
         "securityhub:ListEnabledProductsForImport"
       ],
-      "Resource": "arn:aws:securityhub:*:*:hubv2/${aws:PrincipalAccount}/*"
+      "Resource": [
+        "arn:aws:securityhub:*:*:hub/default",
+        "arn:aws:securityhub:*:*:hubv2/*"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceAccount": "${aws:PrincipalAccount}"
+        }
+      }
     },
     {
       "Sid": "AllowIAMRead",

@@ -25,69 +25,91 @@ run_test_case() {
 
   mkdir -p "$OUT_DIR"
 
+  # Absolute paths, since the skill runs from inside $OUT_DIR
+  local TC_ABS="$(cd "$TC_DIR" && pwd)/"
+
   # Determine boundary
   local BOUNDARY="none"
   if [ -f "$TC_DIR/boundary.json" ]; then
-    BOUNDARY="$TC_DIR/boundary.json"
+    BOUNDARY="${TC_ABS}boundary.json"
+  fi
+
+  # Reuse the workspace .venv instead of creating one per case (if it exists;
+  # otherwise the skill creates one in $OUT_DIR)
+  if [ -d "$SCRIPT_DIR/../.venv" ]; then
+    ln -sfn "$SCRIPT_DIR/../.venv" "$OUT_DIR/.venv"
   fi
 
   local TC_START=$(date +%s)
 
-  # Invoke the full skill via claude -p
-  claude -p \
+  # Invoke the full skill via claude -p from the case's results folder, so its
+  # registry/ is per-case rather than shared across test cases
+  (cd "$OUT_DIR" && claude -p \
     --dangerously-skip-permissions \
     --model sonnet \
     "/iam-temp-delegation-review
 
 Review this IAM delegation template bundle:
-- Template: ${TC_DIR}permissions.json
+- Template: ${TC_ABS}permissions.json
 - Boundary: $BOUNDARY
-- Metadata: ${TC_DIR}bundle_metadata.json
+- Metadata: ${TC_ABS}bundle_metadata.json
 - Partner: unit-test
 - Use case: $tc
 
-Run the full pipeline (Steps 0-8). After completing analysis, output the final Stage 3-4 findings as a JSON array." \
+Treat the current working directory as the workspace root.
+Run the full pipeline (Steps 0-8). After completing analysis, output the final Stage 3-4 findings as a JSON array.") \
     > "$OUT_DIR/raw_output.txt" 2>&1 || true
 
-  # Extract findings JSON from output
+  # Extract findings JSON from output (LLM review + gate findings)
   python3 -c "
 import json, re, sys, glob
 
 with open('$OUT_DIR/raw_output.txt') as f:
     content = f.read()
 
+findings = []
+
 # Try markdown code block extraction
 match = re.search(r'\`\`\`json\s*(\[[\s\S]*?\])\s*\`\`\`', content)
 if match:
     try:
-        data = json.loads(match.group(1))
-        json.dump(data, open('$OUT_DIR/review_findings.json', 'w'), indent=2)
-        sys.exit(0)
+        findings = json.loads(match.group(1))
     except json.JSONDecodeError:
         pass
 
 # Fallback: find any JSON array with finding-like objects
-arrays = re.findall(r'\[[\s\S]*?\]', content)
-for arr in arrays:
-    try:
-        data = json.loads(arr)
-        if isinstance(data, list) and data and isinstance(data[0], dict):
-            if any(k in data[0] for k in ('severity', 'rule_code', 'stage', 'message')):
-                json.dump(data, open('$OUT_DIR/review_findings.json', 'w'), indent=2)
-                sys.exit(0)
-    except json.JSONDecodeError:
-        continue
+if not findings:
+    arrays = re.findall(r'\[[\s\S]*?\]', content)
+    for arr in arrays:
+        try:
+            data = json.loads(arr)
+            if isinstance(data, list) and data and isinstance(data[0], dict):
+                if any(k in data[0] for k in ('severity', 'rule_code', 'stage', 'message')):
+                    findings = data
+                    break
+        except json.JSONDecodeError:
+            continue
 
 # Fallback: check registry for review findings
-review_files = glob.glob('iam-temp-delegation-review/registry/findings/unit-test__${tc}__*__review.json')
-if review_files:
-    with open(sorted(review_files)[-1]) as f:
-        data = json.load(f)
-    json.dump(data, open('$OUT_DIR/review_findings.json', 'w'), indent=2)
-    sys.exit(0)
+if not findings:
+    review_files = glob.glob('$OUT_DIR/registry/findings/unit-test__${tc}__*__review.json')
+    if review_files:
+        with open(sorted(review_files)[-1]) as f:
+            findings = json.load(f)
 
-# Nothing found - empty array
-json.dump([], open('$OUT_DIR/review_findings.json', 'w'))
+json.dump(findings, open('$OUT_DIR/review_findings.json', 'w'), indent=2)
+"
+
+  # Merge deterministic gate findings (run gate directly, not via LLM)
+  python3 "$SCRIPT_DIR/run_gate_standalone.py" "$TC_DIR" > "$OUT_DIR/gate_findings.json" 2>/dev/null || echo "[]" > "$OUT_DIR/gate_findings.json"
+  python3 -c "
+import json
+with open('$OUT_DIR/review_findings.json') as f:
+    findings = json.load(f)
+with open('$OUT_DIR/gate_findings.json') as f:
+    gate = json.load(f)
+findings.extend(gate)
+json.dump(findings, open('$OUT_DIR/review_findings.json', 'w'), indent=2)
 "
 
   # Copy expected.json
@@ -100,6 +122,7 @@ json.dump([], open('$OUT_DIR/review_findings.json', 'w'))
 
 export -f run_test_case
 export RESULTS_DIR
+export SCRIPT_DIR
 
 # --- UNIT TESTS ---
 echo "=== UNIT TESTS ==="
@@ -151,62 +174,86 @@ run_functional_test_case() {
 
   mkdir -p "$OUT_DIR"
 
+  local TC_ABS="$(cd "$TC_DIR" && pwd)/"
+
   local BOUNDARY="none"
   if [ -f "$TC_DIR/boundary.json" ]; then
-    BOUNDARY="$TC_DIR/boundary.json"
+    BOUNDARY="${TC_ABS}boundary.json"
+  fi
+
+  if [ -d "$SCRIPT_DIR/../.venv" ]; then
+    ln -sfn "$SCRIPT_DIR/../.venv" "$OUT_DIR/.venv"
   fi
 
   local TC_START=$(date +%s)
 
-  claude -p \
+  # Run from the case's results folder so registry/ is per-case (see run_test_case)
+  (cd "$OUT_DIR" && claude -p \
     --dangerously-skip-permissions \
     --model sonnet \
     "/iam-temp-delegation-review
 
 Review this IAM delegation template bundle:
-- Template: ${TC_DIR}permissions.json
+- Template: ${TC_ABS}permissions.json
 - Boundary: $BOUNDARY
-- Metadata: ${TC_DIR}bundle_metadata.json
+- Metadata: ${TC_ABS}bundle_metadata.json
 - Partner: functional-test
 - Use case: $tc
 
-Run the full pipeline (Steps 0-8). After completing analysis, output the final Stage 3-4 findings as a JSON array." \
+Treat the current working directory as the workspace root.
+Run the full pipeline (Steps 0-8). After completing analysis, output the final Stage 3-4 findings as a JSON array.") \
     > "$OUT_DIR/raw_output.txt" 2>&1 || true
 
+  # Extract findings JSON from output (LLM review + gate findings)
   python3 -c "
 import json, re, sys, glob
 
 with open('$OUT_DIR/raw_output.txt') as f:
     content = f.read()
 
+findings = []
+
+# Try markdown code block extraction
 match = re.search(r'\`\`\`json\s*(\[[\s\S]*?\])\s*\`\`\`', content)
 if match:
     try:
-        data = json.loads(match.group(1))
-        json.dump(data, open('$OUT_DIR/review_findings.json', 'w'), indent=2)
-        sys.exit(0)
+        findings = json.loads(match.group(1))
     except json.JSONDecodeError:
         pass
 
-arrays = re.findall(r'\[[\s\S]*?\]', content)
-for arr in arrays:
-    try:
-        data = json.loads(arr)
-        if isinstance(data, list) and data and isinstance(data[0], dict):
-            if any(k in data[0] for k in ('severity', 'rule_code', 'stage', 'message')):
-                json.dump(data, open('$OUT_DIR/review_findings.json', 'w'), indent=2)
-                sys.exit(0)
-    except json.JSONDecodeError:
-        continue
+# Fallback: find any JSON array with finding-like objects
+if not findings:
+    arrays = re.findall(r'\[[\s\S]*?\]', content)
+    for arr in arrays:
+        try:
+            data = json.loads(arr)
+            if isinstance(data, list) and data and isinstance(data[0], dict):
+                if any(k in data[0] for k in ('severity', 'rule_code', 'stage', 'message')):
+                    findings = data
+                    break
+        except json.JSONDecodeError:
+            continue
 
-review_files = glob.glob('iam-temp-delegation-review/registry/findings/functional-test__${tc}__*__review.json')
-if review_files:
-    with open(sorted(review_files)[-1]) as f:
-        data = json.load(f)
-    json.dump(data, open('$OUT_DIR/review_findings.json', 'w'), indent=2)
-    sys.exit(0)
+# Fallback: check registry for review findings
+if not findings:
+    review_files = glob.glob('$OUT_DIR/registry/findings/functional-test__${tc}__*__review.json')
+    if review_files:
+        with open(sorted(review_files)[-1]) as f:
+            findings = json.load(f)
 
-json.dump([], open('$OUT_DIR/review_findings.json', 'w'))
+json.dump(findings, open('$OUT_DIR/review_findings.json', 'w'), indent=2)
+"
+
+  # Merge deterministic gate findings (run gate directly, not via LLM)
+  python3 "$SCRIPT_DIR/run_gate_standalone.py" "$TC_DIR" > "$OUT_DIR/gate_findings.json" 2>/dev/null || echo "[]" > "$OUT_DIR/gate_findings.json"
+  python3 -c "
+import json
+with open('$OUT_DIR/review_findings.json') as f:
+    findings = json.load(f)
+with open('$OUT_DIR/gate_findings.json') as f:
+    gate = json.load(f)
+findings.extend(gate)
+json.dump(findings, open('$OUT_DIR/review_findings.json', 'w'), indent=2)
 "
 
   cp "${TC_DIR}expected.json" "$OUT_DIR/expected.json"
@@ -284,6 +331,14 @@ echo ""
 python3 "$SCRIPT_DIR/eval_deepeval.py" --results-dir "$FUNC_RESULTS_DIR"
 # Rename functional results for ci_gate to pick up
 mv "$FUNC_RESULTS_DIR/deepeval_results.json" "$RESULTS_DIR/functional_deepeval_results.json" 2>/dev/null || true
+
+echo ""
+echo "=========================================="
+echo "Running deterministic gate tests..."
+echo ""
+
+# Failures are reported by ci_gate.py, which makes the pass/fail decision
+python3 "$SCRIPT_DIR/gate_tests.py" --results-dir "$RESULTS_DIR" || true
 
 echo ""
 echo "=========================================="

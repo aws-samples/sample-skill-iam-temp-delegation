@@ -1,9 +1,9 @@
 [
   {
-    "severity": "high",
+    "severity": "medium",
     "rule_code": "UNSUPPORTED_CONDITION_KEY",
     "artifact_ref": "delegation_template.json (Statement 1)",
-    "message": "Condition key 'iam:PermissionsBoundary' is not supported by s3:GetObject/s3:PutObject — condition is silently ignored, statement is effectively unconditioned",
+    "message": "Condition key 'iam:PermissionsBoundary' is not supported by s3:GetObject/s3:PutObject (absent from SAR condition_keys). The key is never present in the S3 request context, so the StringEquals condition never matches and the statement grants nothing — all intended S3 access is silently denied, and the condition provides no security control. Remove it, or use a condition key SAR lists for these actions.",
     "decision": "BLOCK"
   }
 ]

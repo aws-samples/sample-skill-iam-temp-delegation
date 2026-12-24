@@ -6,7 +6,18 @@
       "Action": [
         "iam:CreateRole",
         "iam:AttachRolePolicy",
-        "iam:PutRolePolicy",
+        "iam:PutRolePolicy"
+      ],
+      "Resource": "arn:aws:iam::*:role/partner-managed/*",
+      "Condition": {
+        "StringEquals": {
+          "iam:PermissionsBoundary": "arn:aws:iam::partner:policy/permissions-boundary/app.partner-k.io/PartnerBoundary_2026_07_08"
+        }
+      }
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
         "iam:GetRole"
       ],
       "Resource": "arn:aws:iam::*:role/partner-managed/*"

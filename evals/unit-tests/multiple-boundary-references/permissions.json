@@ -8,7 +8,7 @@
       "Resource": "arn:aws:iam::@{AccountId}:role/PartnerRoleA",
       "Condition": {
         "StringEquals": {
-          "iam:PermissionsBoundary": "arn:aws:iam::partner:policy/boundary/BoundaryA_2026_07_08"
+          "iam:PermissionsBoundary": "arn:aws:iam::partner:policy/permissions-boundary/app.partner-l.io/BoundaryA_2026_07_08"
         }
       }
     },
@@ -19,7 +19,7 @@
       "Resource": "arn:aws:iam::@{AccountId}:role/PartnerRoleB",
       "Condition": {
         "StringEquals": {
-          "iam:PermissionsBoundary": "arn:aws:iam::partner:policy/boundary/BoundaryB_2026_07_08"
+          "iam:PermissionsBoundary": "arn:aws:iam::partner:policy/permissions-boundary/app.partner-l.io/BoundaryB_2026_07_08"
         }
       }
     },
@@ -30,7 +30,7 @@
       "Resource": "arn:aws:iam::@{AccountId}:role/PartnerRoleC",
       "Condition": {
         "StringEquals": {
-          "iam:PermissionsBoundary": "arn:aws:iam::partner:policy/boundary/BoundaryC_2026_07_08"
+          "iam:PermissionsBoundary": "arn:aws:iam::partner:policy/permissions-boundary/app.partner-l.io/BoundaryC_2026_07_08"
         }
       }
     }
